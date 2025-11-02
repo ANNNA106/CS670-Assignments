@@ -1,0 +1,70 @@
+services:
+  gen:
+    build: .
+    container_name: gen
+    command: ["sh", "-c", "exec /app/gen -users 10 -items 10 -features 8 -queries 20"]
+    volumes:
+      - ./output:/app/output:rw
+    working_dir: /app/output
+
+  p2:
+    build: .
+    container_name: p2
+    environment:
+      - ROLE=p2
+    command: ["sh", "-c", "exec /app/p2 -users 10 -items 10 -features 8 -queries 20"]
+    depends_on:
+      - gen
+    volumes:
+      - ./output:/app/output:rw
+    working_dir: /app/output
+    networks:
+      - mpc_net
+
+  p0:
+    build: .
+    container_name: p0
+    environment:
+      - ROLE=p0
+    command: ["sh", "-c", "exec /app/p0 -users 10 -items 10 -features 8 -queries 20"]
+    depends_on:
+      - gen
+      - p2
+      - p1
+    volumes:
+      - ./output:/app/output:rw
+    working_dir: /app/output
+    networks:
+      - mpc_net
+
+  p1:
+    build: .
+    container_name: p1
+    environment:
+      - ROLE=p1
+    command: ["sh", "-c", "exec /app/p1 -users 10 -items 10 -features 8 -queries 20"]
+    depends_on:
+      - gen
+      - p2
+    volumes:
+      - ./output:/app/output:rw
+    working_dir: /app/output
+    networks:
+      - mpc_net
+
+  verify:
+    build: .
+    container_name: verify
+    command: ["sh", "-c", "sleep 5 && exec /app/verify -users 10 -items 10 -features 8 -queries 20"]
+    depends_on:
+      p0:
+        condition: service_completed_successfully
+      p1:
+        condition: service_completed_successfully
+    volumes:
+      - ./output:/app/output:rw
+    working_dir: /app/output
+
+networks:
+  mpc_net:
+    driver: bridge
