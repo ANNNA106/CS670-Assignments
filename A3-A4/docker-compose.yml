@@ -1,0 +1,48 @@
+services:
+  data_generator:
+    build: .
+    command: ./gen_queries ${M} ${N} ${K} ${Q} /app/data
+    volumes:
+      - shared_data:/app/data
+
+  p2:
+    build: .
+    container_name: p2
+    command: ./p2 ${M} ${N} ${K} ${Q}
+    networks:
+      - mpc_net
+    depends_on:
+      data_generator:
+        condition: service_completed_successfully
+
+  p1:
+    build: .
+    container_name: p1
+    command: sh -c "sleep 1 && ./p1 ${M} ${N} ${K} ${Q}"
+    depends_on:
+      - p2
+    networks:
+      - mpc_net
+    volumes:
+      - shared_data:/app/data
+
+  p0:
+    build: .
+    container_name: p0
+    command: sh -c "sleep 3 && ./p0 ${M} ${N} ${K} ${Q}"
+    depends_on:
+      - p2
+      - p1
+    networks:
+      - mpc_net
+    volumes:
+      - shared_data:/app/data
+      # Maps host's ./results to container's /app/output
+      - ./results:/app/output
+
+networks:
+  mpc_net:
+    driver: bridge
+
+volumes:
+  shared_data:
